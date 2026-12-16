@@ -38,7 +38,8 @@ jobs:
       - name: Run BATS tests
         run: |
           if [[ "$(uname -s)" == Darwin ]]; then
-            export PATH="$(brew --prefix bash)/bin:${PATH}"
+            bash_prefix=$(brew --prefix bash)
+            export PATH="$bash_prefix/bin:${PATH}"
           fi
           chmod +x generate-agents.sh
           command -v bash
@@ -48,9 +49,11 @@ jobs:
       - name: Test summary
         if: always()
         run: |
-          echo "## BATS Test Results (${{ matrix.os }})" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Ran \`bats test/*.bats\`. The count is the bats summary for this run." >> $GITHUB_STEP_SUMMARY
+          {
+            echo "## BATS Test Results (${{ matrix.os }})"
+            echo ""
+            echo "Ran \`bats test/*.bats\`. The count is the bats summary for this run."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # BATS tests on Windows via Git Bash
   # Windows support is secondary - failures here don't block the build
@@ -67,7 +70,7 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/bats-core/bats-core.git /tmp/bats
           cd /tmp/bats && ./install.sh "$HOME/bats"
-          echo "$HOME/bats/bin" >> $GITHUB_PATH
+          echo "$HOME/bats/bin" >> "$GITHUB_PATH"
 
       - name: Install BATS helper libraries
         shell: bash
@@ -150,8 +153,8 @@ jobs:
       - name: ShellCheck summary
         if: always()
         run: |
-          echo "## ShellCheck Results" >> $GITHUB_STEP_SUMMARY
-          shellcheck --severity=warning generate-agents.sh --format=gcc >> $GITHUB_STEP_SUMMARY 2>&1 || true
+          echo "## ShellCheck Results" >> "$GITHUB_STEP_SUMMARY"
+          shellcheck --severity=warning generate-agents.sh --format=gcc >> "$GITHUB_STEP_SUMMARY" 2>&1 || true
 
   # Code coverage with kcov
   coverage:
@@ -181,8 +184,9 @@ jobs:
           git clone --depth 1 --branch v42 https://github.com/SimonKagstrom/kcov.git /tmp/kcov
           cd /tmp/kcov
           mkdir build && cd build
-          cmake ..
-          make -j$(nproc)
+          # kcov v42 predates CMake 4 on Ubuntu 26.04.
+          cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 ..
+          make -j"$(nproc)"
           sudo make install
           kcov --version
 
@@ -202,10 +206,10 @@ jobs:
       - name: Coverage summary
         if: always()
         run: |
-          echo "## Code Coverage" >> $GITHUB_STEP_SUMMARY
+          echo "## Code Coverage" >> "$GITHUB_STEP_SUMMARY"
           if [[ -f coverage/bats/coverage.json ]]; then
             PERCENT=$(jq -r '.percent_covered' coverage/bats/coverage.json 2>/dev/null || echo "N/A")
-            echo "Coverage: ${PERCENT}%" >> $GITHUB_STEP_SUMMARY
+            echo "Coverage: ${PERCENT}%" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "Coverage report not found" >> $GITHUB_STEP_SUMMARY
+            echo "Coverage report not found" >> "$GITHUB_STEP_SUMMARY"
           fi
